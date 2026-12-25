@@ -1,0 +1,7 @@
+node_modules
+client/dist/images
+.env
+.vercel
+*.log
+demo-log.txt
+.DS_Store

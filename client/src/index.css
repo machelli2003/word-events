@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@import "@fontsource/marcellus/latin-400.css";
+@import "@fontsource-variable/jost";
+@import "@fontsource-variable/inter";
+
+/* The same look as the New Leaders Hotel site: charcoal, ivory and champagne, square edges. */
+@theme {
+  /* Marcellus for headings, Jost for menus, buttons and labels, Inter for reading text and prices. */
+  --font-serif: "Marcellus", "Inter Variable", Georgia, serif;
+  --font-label: "Jost Variable", "Inter Variable", sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+
+  --color-charcoal: #171717;
+  --color-charcoal-deep: #0f0f0f;
+  --color-ivory: #f8f5ef;
+  --color-cream: #f2eee6;
+  --color-paper: #fdfbf7;
+  --color-champagne: #c9a86a;
+  --color-bronze: #86662f;
+  --color-ink: #171717;
+  --color-taupe: #6a6259;
+  --color-line: #e0d9cf;
+  --color-danger: #a3352b;
+  --color-free: #dcebe0;
+  --color-free-ink: #1c5540;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-lift: 0 20px 40px -24px rgb(15 15 15 / 0.4);
+  --ease-calm: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html { scroll-behavior: smooth; scroll-padding-top: 6rem; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-ivory); color: var(--color-ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role="button"], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-bronze); outline-offset: 3px; }
+  .on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--color-champagne); }
+  img { max-width: 100%; }
+  ::selection { background: var(--color-champagne); color: var(--color-charcoal-deep); }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: 1.25rem; }
+  .section { padding-block: 5.5rem; }
+  .display { font-family: var(--font-serif); font-weight: 400; line-height: 1.1; }
+  .eyebrow { font-family: var(--font-label); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--color-bronze); }
+  .on-dark .eyebrow { color: var(--color-champagne); }
+  .site .btn { text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--font-label); font-weight: 500; font-size: 0.9375rem; }
+  .textlink { font-family: var(--font-label); font-size: 0.875rem; letter-spacing: 0.12em; text-transform: uppercase; border-bottom: 1px solid currentColor; padding-bottom: 3px; transition: color 0.2s; }
+  .textlink:hover { color: var(--color-bronze); }
+  .on-dark .textlink:hover { color: var(--color-champagne); }
+  .link { color: var(--color-bronze); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .link:hover { color: var(--color-charcoal); text-decoration-thickness: 2px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+}
+@media (min-width: 640px) { .wrap { padding-inline: 2rem; } }
+@media (min-width: 1024px) { .section { padding-block: 8rem; } }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgb(201 168 106 / 0.75); } 70%, 100% { box-shadow: 0 0 0 14px rgb(201 168 106 / 0); } }
+.animate-fade { animation: fade 0.35s var(--ease-calm) both; }
+.animate-rise { animation: rise 0.35s var(--ease-calm) both; }
+.animate-ring { animation: ring 2.2s ease-out infinite; }
+/* Everything below only fades or moves things, which is cheap to draw on older computers. */
+.motion .reveal { opacity: 0; transform: translateY(36px); transition: opacity 0.8s var(--ease-calm) var(--wait, 0ms), transform 0.9s var(--ease-calm) var(--wait, 0ms); }
+.motion .reveal.in { opacity: 1; transform: none; }
+
+@keyframes rise-word { from { transform: translateY(110%); } }
+.rise-word { animation: rise-word 0.9s var(--ease-calm) both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(20px); } }
+.rise-in { animation: rise-in 0.9s var(--ease-calm) both; }
+.animate-page { animation: fade 0.5s ease-out both; }
+@keyframes step { from { opacity: 0; transform: translateX(28px); } }
+.animate-step { animation: step 0.45s var(--ease-calm) backwards; }
+@keyframes grow { from { transform: scaleX(0); } }
+.animate-grow { transform-origin: left; animation: grow 0.9s var(--ease-calm) both; }
+@keyframes halo { from { box-shadow: 0 0 0 0 rgb(31 170 83 / 0.55); } to { box-shadow: 0 0 0 18px rgb(31 170 83 / 0); } }
+.halo { animation: halo 1.6s ease-out 3s 3; }
+
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.draw { stroke-dasharray: 1; animation: draw 0.8s var(--ease-calm) 0.2s both; }
+.draw-late { animation-delay: 0.8s; animation-duration: 0.45s; }
+@keyframes confetti { from { transform: translateY(-5vh) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(105vh) rotate(620deg); opacity: 0; } }
+.confetti { position: absolute; top: 0; width: 7px; height: 13px; animation: confetti 3s cubic-bezier(0.3, 0.2, 0.7, 1) both; }
+
+/* A line that grows under the menu links. */
+.navlink { position: relative; padding-bottom: 5px; }
+.navlink::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: var(--color-champagne); transform: scaleX(0); transform-origin: left; transition: transform 0.35s var(--ease-calm); }
+.navlink:hover::after, .navlink[aria-current="page"]::after { transform: scaleX(1); }
+
+/* Light passing over the gold buttons. */
+.sheen { position: relative; overflow: hidden; }
+.sheen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%); transform: translateX(-110%); }
+.sheen:hover::after { transform: translateX(110%); transition: transform 0.7s ease-out; }
+
+@media print { .motion .reveal { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  .confetti { display: none; }
+  html { scroll-behavior: auto; }
+}
