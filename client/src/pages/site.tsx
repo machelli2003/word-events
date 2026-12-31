@@ -1,4 +1,4 @@
-import { AirVent, Armchair, BellRing, Cctv, Check, Clock, Droplets, Fan, Flame, Flower2, Headphones, MapPin, MessageCircle, Phone, Play, Printer, Scissors, ShieldCheck, Shirt, ShoppingBasket, Siren, Sparkles, UtensilsCrossed, WashingMachine, Wifi, Zap, Music } from "lucide-react";
+import { AirVent, Armchair, BellRing, Cctv, Check, Clock, Droplets, Fan, Flame, Flower2, Headphones, Mail, MapPin, MessageCircle, Phone, Play, Printer, Scissors, ShieldCheck, Shirt, ShoppingBasket, Siren, Sparkles, UtensilsCrossed, WashingMachine, Wifi, Zap, Music } from "lucide-react";
 import { useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import { Availability } from "@/components/availability";
@@ -15,13 +15,13 @@ import { EVENTS, IMG } from "./content";
 const useCtx = () => useOutletContext<Site>();
 
 export function Halls() {
-  usePage("Our event spaces");
+  usePage("Our halls", "Compare five event halls in Achiaman, Amasaman, with sizes, facilities and full prices.");
   const { halls } = useCtx();
   const [guests, setGuests] = useState(0);
   const fits = halls.filter((h) => h.capacityMax >= guests);
   return (
     <>
-      <PageHead eyebrow="Our halls" title="Our event spaces" image="halls/prophet-tb-joshua-aisle.jpg"><p>Five halls for 100 to 500 guests. The total you see includes the cleaning fee.</p></PageHead>
+      <PageHead title="Our halls" image="halls/prophet-tb-joshua-aisle.jpg"><p>Prices include the cleaning fee.</p></PageHead>
       <div className="border-b bg-paper">
         <div className="wrap flex flex-wrap items-center gap-3 py-5" role="group" aria-label="Filter by guests">
           <span className="font-semibold">How many guests?</span>
@@ -43,7 +43,7 @@ export function HallDetail() {
   const { slug } = useParams();
   const { halls, gallery, business } = useCtx();
   const hall = halls.find((h) => h.slug === slug);
-  usePage(hall?.name ?? "Hall not found");
+  usePage(hall?.name ?? "Hall not found", hall && `${hall.name}: ${hall.summary} ${capacity(hall)}, ${ghs(hall.venuePrice + hall.cleaningFee)} with cleaning. Check dates and book online.`);
   const [shot, setShot] = useState<number | null>(null);
   const [date, setDate] = useState<string>();
   if (!hall) return <NotFound />;
@@ -86,7 +86,7 @@ export function HallDetail() {
           </div>
         </div>
       </div>
-      <div className="bg-cream"><div className="wrap py-14 lg:py-20"><p className="eyebrow">Our halls</p><h2 className="display mt-3 text-3xl">Other halls</h2><div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{halls.filter((h) => h !== hall).slice(0, 4).map((h) => <HallTile key={h.id} hall={h} ratio="aspect-[4/3]" />)}</div></div></div>
+      <div className="bg-cream"><div className="wrap py-14 lg:py-20"><h2 className="display text-3xl">Other halls</h2><div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{halls.filter((h) => h !== hall).slice(0, 4).map((h) => <HallTile key={h.id} hall={h} ratio="aspect-[4/3]" />)}</div></div></div>
     </>
   );
 }
@@ -100,7 +100,7 @@ export function Gallery() {
   const tabs = [["ALL", "All"], ...Object.entries(CATEGORY).filter(([k]) => gallery.some((g) => g.category === k))];
   return (
     <>
-      <PageHead eyebrow="Gallery" title="A look around the centre" image="gallery/courtyard-simon-dorcas.jpg"><p>The halls, gardens and facilities as they really look.</p></PageHead>
+      <PageHead title="Gallery" image="gallery/courtyard-simon-dorcas.jpg"><p>The centre as it really looks.</p></PageHead>
       <div className="wrap py-10 lg:py-14">
         <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter photos">
           {tabs.map(([k, label]) => <button key={k} aria-pressed={cat === k} onClick={() => setCat(k!)} className={cn("h-11 rounded-sm border px-4 font-medium", cat === k ? "border-charcoal bg-charcoal text-ivory" : "border-line bg-paper hover:border-charcoal")}>{label}</button>)}
@@ -125,7 +125,7 @@ function VideoTour() {
   return (
     <section className="on-dark bg-charcoal-deep text-ivory">
       <div className="wrap grid items-center gap-8 py-14 lg:grid-cols-12 lg:py-20">
-        <div className="lg:col-span-4"><p className="eyebrow">Video</p><h2 className="display mt-3 text-3xl sm:text-4xl">Walk through the premises</h2><p className="mt-3 text-ivory/80">The centre's own video tour. It plays from YouTube.</p></div>
+        <div className="lg:col-span-4"><h2 className="display text-3xl sm:text-4xl">Take the video tour</h2></div>
         <div className="relative aspect-video lg:col-span-8">
           {play ? <iframe className="size-full" src="https://www.youtube-nocookie.com/embed/NkyIyiQgKmE?autoplay=1&rel=0" title="Video tour of The Word Events Centre" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
             : <button onClick={() => setPlay(true)} className="group size-full" aria-label="Play the video tour"><Photo src={`${IMG}/gallery/striped-block.jpg`} alt="" className="size-full" /><span className="absolute inset-0 m-auto grid size-20 place-items-center rounded-full bg-champagne text-charcoal-deep transition-transform group-hover:scale-105"><Play className="size-8 fill-current" /></span></button>}
@@ -136,22 +136,29 @@ function VideoTour() {
 }
 
 export function Events() {
-  usePage("Events we host");
-  const { halls } = useCtx();
+  usePage("Events and packages", "Weddings, engagements, funerals, birthdays, graduations, conferences and church programmes at The Word Events Centre, Amasaman.");
+  const packages = useCtx().services.filter((s) => s.isPackage);
   return (
     <>
-      <PageHead eyebrow="Celebrations" title="Events we host" image="interiors/gold-chairs.jpg"><p>Tell us the occasion. We will point you to the halls that suit it.</p></PageHead>
-      <div className="wrap section space-y-16 lg:space-y-24">
-        {EVENTS.map((e, i) => (
-          <section key={e.id} id={e.id} className="grid grid-cols-1 items-center gap-x-14 gap-y-6 lg:grid-cols-12">
-            <figure className={cn("lg:col-span-6", i % 2 === 1 && "lg:order-2 lg:col-start-7")}><Photo src={`${IMG}/${e.image}`} alt={e.caption} className={cn("w-full", i % 3 === 0 ? "aspect-[4/3]" : "aspect-[3/2]")} /><figcaption className="mt-2 text-sm text-taupe">{e.caption}</figcaption></figure>
-            <div className={cn("reveal lg:col-span-5", i % 2 === 1 ? "lg:col-start-1 lg:row-start-1" : "lg:col-start-8")}>
-              <h2 className="display text-3xl text-charcoal sm:text-4xl">{e.title}</h2>
-              <p className="mt-4 text-lg">{e.text}</p>
-              <p className="mt-5 font-semibold">Halls to look at</p>
-              <ul className="mt-1.5 space-y-1">{e.halls.flatMap((s) => halls.find((h) => h.slug === s) ?? []).map((h) => <li key={h.id}><Link className="link" to={`/halls/${h.slug}`}>{h.name}</Link> <span className="text-taupe">for {capacity(h)}</span></li>)}</ul>
-              <Button asChild variant="outline" className="mt-6 h-auto min-h-11 max-w-full py-2.5 text-center whitespace-normal"><Link to={`/book?event=${encodeURIComponent(e.type)}`}>Book {/^[aeiou]/i.test(e.type) ? "an" : "a"} {e.type.toLowerCase()}</Link></Button>
-            </div>
+      <PageHead title="Events and packages" image="interiors/gold-chairs.jpg" />
+      {packages.length > 0 && (
+        <div className="bg-cream"><div className="wrap section">
+          <h2 className="display text-3xl sm:text-4xl">Packages</h2>
+          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">{packages.map((p) => (
+            <article key={p.id} className="flex flex-col bg-paper p-7">
+              <h3 className="display text-2xl">{p.name}</h3><p className="mt-2 text-taupe">{p.description}</p>
+              <ul className="mt-5 space-y-2">{p.includes.map((x) => <li key={x} className="flex gap-3"><Check className="mt-1 size-4 shrink-0 text-bronze" aria-hidden /> {x}</li>)}</ul>
+              <p className="tnum mt-auto pt-6 text-xl font-semibold">{p.price === null ? "Ask for a quote" : ghs(p.price)}</p><p className="text-sm text-taupe">Added to the hall price</p>
+              <Button asChild className="mt-5"><Link to={`/book?extra=${p.id}`}>Book with this package</Link></Button>
+            </article>))}</div>
+        </div></div>
+      )}
+      <div className="wrap section grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+        {EVENTS.map((e) => (
+          <section key={e.id} id={e.id} className="flex scroll-mt-28 flex-col">
+            <Photo src={`${IMG}/${e.image}`} alt={e.caption} className="aspect-[4/3] w-full" />
+            <h2 className="display mt-5 text-2xl">{e.title}</h2><p className="mt-1 mb-4 text-taupe">{e.text}</p>
+            <Link className="textlink mt-auto self-start" to={`/book?event=${encodeURIComponent(e.type)}`}>Book now</Link>
           </section>
         ))}
       </div>
@@ -169,7 +176,7 @@ export function Facilities() {
   ];
   return (
     <>
-      <PageHead eyebrow="Facilities" title="Everything on one site" image="gallery/courtyard-conference-room.jpg"><p>Everything here is on the premises, so your suppliers list gets shorter.</p></PageHead>
+      <PageHead title="Everything on one site" image="gallery/courtyard-conference-room.jpg"><p>All on the premises.</p></PageHead>
       <div className="wrap section space-y-20 lg:space-y-28">
         {groups.map(([title, img, cap, , items], i) => (
           <section key={title} className="grid gap-x-14 gap-y-8 lg:grid-cols-12">
@@ -193,18 +200,15 @@ export function Facilities() {
 
 export function About() {
   usePage("About us");
-  const { business, halls } = useCtx();
+  const { business: b } = useCtx();
   return (
     <>
-      <PageHead eyebrow="About us" title={business.tagline} image="gallery/striped-block.jpg"><p>The Word Events Centre is an event venue in Achiaman, near Amasaman in Greater Accra.</p></PageHead>
-      <Photo eager src={`${IMG}/gallery/courtyard-simon-dorcas.jpg`} alt="Two floors of halls facing the garden courtyard" className="aspect-[4/3] w-full sm:aspect-[21/9]" />
+      <PageHead title="About us" image="gallery/striped-block.jpg" />
       <div className="wrap section grid gap-12 lg:grid-cols-12">
-        <h2 className="display text-3xl text-charcoal sm:text-4xl lg:col-span-5">One address for the whole occasion</h2>
+        <h2 className="display text-3xl text-charcoal sm:text-4xl lg:col-span-5">{b.aboutTitle}</h2>
         <div className="space-y-5 text-lg lg:col-span-6 lg:col-start-7">
-          <p>We host weddings, conferences, church programmes and family celebrations in five halls: {halls.map((h) => h.name).join(", ").replace(/, ([^,]*)$/, " and $1")}. The smallest suits 100 guests. The largest seats 500.</p>
-          <p>The halls look onto a planted courtyard, and much of what an event needs is already here: seating, sound, decoration, security, backup power, a salon, a barbering shop and a printing shop.</p>
-          <p>We welcome you with the words that greet every visitor to our site: God first.</p>
-          <div className="flex flex-wrap gap-3 pt-3"><Button asChild><Link to="/halls">Explore our halls</Link></Button><Button asChild variant="outline"><Link to="/contact">Arrange a visit</Link></Button></div>
+          {b.aboutText.split(/\n\s*\n/).map((p) => <p key={p}>{p}</p>)}
+          <div className="flex flex-wrap gap-3 pt-3"><Button asChild><Link to="/halls">See our halls</Link></Button><Button asChild variant="outline"><Link to="/contact">Arrange a visit</Link></Button></div>
         </div>
       </div>
       <VideoTour />
@@ -212,18 +216,32 @@ export function About() {
   );
 }
 
-export function Contact() {
-  usePage("Contact");
+/** Privacy and terms. The owner edits the words in Settings: a blank line starts a new section, and its first line is the heading. */
+export function Legal({ kind }: { kind: "privacy" | "terms" }) {
+  const title = kind === "privacy" ? "Privacy policy" : "Terms and conditions";
+  usePage(title);
   const { business: b } = useCtx();
   return (
     <>
-      <PageHead eyebrow="Contact" title="Come and see the halls" image="hero/street-front.jpg" position="50% 70%"><p>Call, send a WhatsApp or visit us in person.</p></PageHead>
+      <PageHead title={title} image="gallery/courtyard-conference-room.jpg" />
+      <div className="wrap section max-w-3xl space-y-8">{(kind === "privacy" ? b.privacyText : b.termsText).split(/\n\s*\n/).map((part) => { const [head, ...rest] = part.trim().split("\n"); return <section key={head}><h2 className="display text-2xl">{head}</h2><p className="mt-2 whitespace-pre-line">{rest.join("\n")}</p></section>; })}</div>
+    </>
+  );
+}
+
+export function Contact() {
+  usePage("Contact us");
+  const { business: b } = useCtx();
+  return (
+    <>
+      <PageHead title="Contact us" image="hero/street-front.jpg" position="50% 70%"><p>Call, WhatsApp or visit.</p></PageHead>
       <div className="wrap section grid gap-14 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-5">
           {[
             [Phone, "Phone", <a className="link text-xl font-semibold" href={`tel:${b.phone}`}>{localPhone(b.phone)}</a>],
             [MessageCircle, "WhatsApp", <a className="link text-xl font-semibold" href={waLink(b.whatsapp, "Hello, I would like to ask about booking a hall at The Word Events Centre.")} target="_blank" rel="noreferrer">{localPhone(b.whatsapp)}</a>],
             [MapPin, "Location", <><p>{b.address}</p><p className="text-taupe">Google Maps code {b.plusCode}</p></>],
+            ...(b.email ? [[Mail, "Email", <a className="link text-xl font-semibold" href={`mailto:${b.email}`}>{b.email}</a>]] : []),
             [Clock, "Hours", <><p>{b.openingInfo}</p><p className="text-taupe">Call ahead if you would like to view a hall.</p></>],
           ].map(([I, label, body]: any) => <div key={label} className="grid grid-cols-[2rem_1fr] gap-3"><I className="mt-1 size-5 text-bronze" strokeWidth={1.6} aria-hidden /><div><h2 className="font-semibold">{label}</h2>{body}</div></div>)}
         </div>

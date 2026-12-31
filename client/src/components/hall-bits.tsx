@@ -16,8 +16,7 @@ export function HallTile({ hall, className, ratio = "aspect-[4/3]" }: { hall: Ha
         <h3 className="display text-xl">{hall.name}</h3>
         <p className="tnum shrink-0 text-right text-sm font-medium text-bronze">{ghs(hall.venuePrice + hall.cleaningFee)}<span className="block text-xs font-normal text-taupe">with cleaning</span></p>
       </div>
-      <p className="mt-1 text-sm text-taupe">{hall.summary}</p>
-      <p className="mt-3 text-sm text-taupe">{[capacity(hall), ...hall.facilities.slice(0, 3)].join(" · ")}</p>
+      <p className="mt-1 text-sm text-taupe">{capacity(hall)}</p>
       <div className="mt-auto flex items-center gap-6 pt-5">
         <Link to={`/halls/${hall.slug}`} className="textlink">View hall</Link>
         <Button asChild size="sm"><Link to={`/book?hall=${hall.slug}`}>Book now</Link></Button>

@@ -1,17 +1,16 @@
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Printer, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Photo } from "@/components/photo";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { DemoTag, StatusBadge } from "@/components/ui/status";
-import { api, EVENT_TYPES, STATUS, type Hall, type Service, type Status } from "@/lib/api";
+import { StatusBadge } from "@/components/ui/status";
+import { api, download, EVENT_TYPES, METHOD, METHODS, STATUS, type Hall, type Service, type Status } from "@/lib/api";
 import { addDays, clock, ghs, isoDay, localPhone, longDate, shortDate, stamp, toPesewas, waLink } from "@/lib/utils";
 import { Confirm, FormEnd, Load, Page, Panel, Table, useAdmin, useCan, useSave } from "./kit";
 
-export type Row = { id: number; reference: string; contactName: string; contactPhone: string; contactEmail: string | null; eventType: string; guestCount: number; startsAt: string; endsAt: string; status: Status; total: number; paid: number; balance: number; isDemo: boolean; hallId: number; hall: { name: string } };
-export const METHODS = { CASH: "Cash", MOBILE_MONEY: "Mobile money", BANK_TRANSFER: "Bank transfer", CARD: "Card", SIMULATED: "Simulated (demo)" } as const;
+export type Row = { id: number; reference: string; contactName: string; contactPhone: string; contactEmail: string | null; eventType: string; guestCount: number; startsAt: string; endsAt: string; status: Status; total: number; paid: number; balance: number; hallId: number; hall: { name: string } };
 
 export function Bookings() {
   const [params, setParams] = useSearchParams();
@@ -44,7 +43,7 @@ export function Bookings() {
       <Load q={q}>
         <Panel flush>
           <Table rows={q.data?.rows ?? []} onRow={(b) => go(`/admin/bookings/${b.id}`)} empty={filtered ? "No bookings match these filters." : "No bookings yet. New requests from the website will appear here."} cols={[
-            { head: "Customer", cell: (b) => <><Link to={`/admin/bookings/${b.id}`} className="font-semibold hover:underline">{b.contactName}</Link> {b.isDemo && <DemoTag />}<span className="tnum block text-sm text-taupe">{b.reference}</span></> },
+            { head: "Customer", cell: (b) => <><Link to={`/admin/bookings/${b.id}`} className="font-semibold hover:underline">{b.contactName}</Link><span className="tnum block text-sm text-taupe">{b.reference}</span></> },
             { head: "Event", cell: (b) => <>{b.eventType}<span className="block text-sm text-taupe">{b.guestCount} guests</span></> },
             { head: "Hall", cell: (b) => <span className="whitespace-nowrap">{b.hall.name}</span> },
             { head: "Date", cell: (b) => <span className="whitespace-nowrap">{shortDate(b.startsAt)}<span className="block text-sm text-taupe">{clock(b.startsAt)} to {clock(b.endsAt)}</span></span> },
@@ -60,7 +59,10 @@ export function Bookings() {
   );
 }
 
-type Detail = Row & { hallPrice: number; cleaningFee: number; servicesTotal: number; specialRequests: string | null; cancelReason: string | null; source: string; createdAt: string; customerId: number; hall: Hall; services: { id: number; serviceId: number | null; name: string; price: number | null }[]; payments: { id: number; amount: number; method: keyof typeof METHODS; reference: string | null; note: string | null; receivedAt: string; voidedAt: string | null; recordedBy: { name: string } | null }[]; notes: { id: number; body: string; createdAt: string; author: { name: string } | null }[]; activities: { id: number; message: string; createdAt: string; user: { name: string } | null }[]; nextStatuses: Status[] };
+type Refund = { id: string; amount: number; reason: string; status: "PENDING" | "PROCESSED" | "FAILED"; at: string; by: string };
+type Payment = { id: number; amount: number; net: number; refundTotal: number; method: string; status: "PENDING" | "SUCCESS" | "FAILED" | "CANCELLED"; reference: string | null; note: string | null; createdAt: string; receivedAt: string | null; recordedBy: { name: string } | null; refunds: Refund[] };
+type Detail = Row & { hallPrice: number; cleaningFee: number; servicesTotal: number; specialRequests: string | null; cancelReason: string | null; expiresAt: string | null; source: string; createdAt: string; customerId: number; hall: Hall; services: { serviceId: number | null; name: string; price: number | null }[]; payments: Payment[]; notes: { id: string; body: string; createdAt: string; author: { name: string } }[]; activities: { id: string; message: string; createdAt: string; user: { name: string } | null }[]; nextStatuses: Status[] };
+const PAID = { PENDING: "Not finished", SUCCESS: "Received", FAILED: "Failed", CANCELLED: "Cancelled" };
 type Line = { serviceId: number | null; name: string; price: string };
 
 export function BookingForm({ booking: b, date, hallId, onDone }: { booking?: Detail; date?: string; hallId?: string; onDone: (id?: number) => void }) {
@@ -92,7 +94,7 @@ export function BookingForm({ booking: b, date, hallId, onDone }: { booking?: De
         <Field label="Hall" error={e.hallId && "Choose a hall."} className="sm:col-span-3"><Select value={f.hallId} onChange={(ev) => pickHall(ev.target.value)}><option value="">Choose one</option>{halls.data?.filter((h) => h.active || h.id === b?.hallId).map((h) => <option key={h.id} value={h.id}>{h.name} ({h.capacityMin} to {h.capacityMax})</option>)}</Select></Field>
         <Field label="Event type" error={e.eventType} className="sm:col-span-3"><Select {...bind("eventType")}><option value="">Choose one</option>{EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></Field>
         <Field label="Date" error={e.eventDate} className="sm:col-span-2"><Input type="date" {...bind("eventDate")} /></Field>
-        <Field label="Start time" error={e.startTime} className="sm:col-span-2"><Input type="time" {...bind("startTime")} /></Field>
+        <Field label="Start time" error={e.startTime} className="sm:col-span-2"><Input type="time" step={1800} {...bind("startTime")} /></Field>
         <Field label="Hours" error={e.durationHours} className="sm:col-span-1"><Input type="number" min={1} max={24} {...bind("hours")} /></Field>
         <Field label="Guests" error={e.guestCount} className="sm:col-span-1"><Input type="number" min={1} {...bind("guests")} /></Field>
         <Field label="Customer name" error={e.fullName} className="sm:col-span-2"><Input {...bind("fullName")} /></Field>
@@ -121,12 +123,13 @@ export function BookingDetail() {
   const q = useAdmin<Detail>(`/bookings/${id}`);
   const b = q.data;
   const [modal, setModal] = useState<"edit" | "pay" | "cancel" | null>(null);
-  const [voiding, setVoiding] = useState<number | null>(null);
+  const [refunding, setRefunding] = useState<Payment | null>(null);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const status = useSave((v: { status: Status; reason?: string }) => api(`/admin/bookings/${id}/status`, { method: "POST", body: v }), (_r, v) => `Booking is now ${STATUS[v.status].toLowerCase()}`, () => { setModal(null); setReason(""); });
   const addNote = useSave(() => api(`/admin/bookings/${id}/notes`, { method: "POST", body: { body: note } }), "Note added", () => setNote(""));
-  const voidPay = useSave((pid: number) => api(`/admin/bookings/${id}/payments/${pid}/void`, { method: "POST", body: {} }), "Payment voided", () => setVoiding(null));
+  const check = useSave((pid: number) => api(`/admin/bookings/${id}/payments/${pid}/check`, { method: "POST" }), "Checked with Paystack");
+  const receipt = useSave((p: Payment) => download(`/admin/bookings/${id}/payments/${p.id}/receipt`, `receipt-${b!.reference}-${p.id}.pdf`), "Receipt saved");
   const manage = can("bookings.manage");
   const forward = b?.nextStatuses.filter((s) => s !== "CANCELLED" && !(s === "COMPLETED" && Date.parse(b.startsAt) > Date.now())) ?? [];
   const label = (s: Status) => (b?.status === "CANCELLED" ? "Reopen booking" : b?.status === "COMPLETED" ? "Undo completed" : b?.status === "CONFIRMED" && s === "AWAITING_PAYMENT" ? "Back to awaiting payment" : ACTION[s]);
@@ -134,11 +137,12 @@ export function BookingDetail() {
   return (
     <Load q={q} rows={10}>
       {b && (
-        <Page title={`${b.eventType}, ${b.contactName}`} sub={<span className="flex flex-wrap items-center gap-3"><Link to="/admin/bookings" className="link">All bookings</Link><span className="tnum">{b.reference}</span><StatusBadge status={b.status} />{b.isDemo && <DemoTag />}</span>}
-          actions={manage && b.status !== "CANCELLED" && <Button variant="outline" onClick={() => setModal("edit")}>Edit details</Button>}>
+        <Page title={`${b.eventType}, ${b.contactName}`} sub={<span className="flex flex-wrap items-center gap-3"><Link to="/admin/bookings" className="link">All bookings</Link><span className="tnum">{b.reference}</span><StatusBadge status={b.status} /></span>}
+          actions={<><Button variant="outline" onClick={() => print()}><Printer /> Print</Button>{manage && b.status !== "CANCELLED" && <Button variant="outline" onClick={() => setModal("edit")}>Edit details</Button>}{!manage && b.balance > 0 && can("payments.record") && <Button variant="gold" onClick={() => setModal("pay")}>Record payment</Button>}</>}>
           {manage && (
-            <Panel className="mb-6"><div className="flex flex-wrap items-center gap-3">
+            <Panel className="mb-6 print:hidden"><div className="flex flex-wrap items-center gap-3">
               {b.status === "PENDING" && <p className="mr-auto font-semibold">This request is waiting for a decision.</p>}
+              {b.expiresAt && <p className="w-full text-taupe">The date is held until {stamp(b.expiresAt)}. After that this booking cancels itself.</p>}
               {b.status === "CANCELLED" && <p className="mr-auto">Cancelled{b.cancelReason ? `: ${b.cancelReason}` : "."}</p>}
               {forward.map((s, i) => <Button key={s} variant={i === 0 && !["COMPLETED", "CANCELLED"].includes(b.status) && s !== "AWAITING_PAYMENT" || b.status === "PENDING" && s === "AWAITING_PAYMENT" ? "primary" : "outline"} busy={status.isPending && status.variables?.status === s} onClick={() => status.mutate({ status: s })}>{label(s)}</Button>)}
               {b.balance > 0 && can("payments.record") && <Button variant="gold" onClick={() => setModal("pay")}>Record payment</Button>}
@@ -150,17 +154,21 @@ export function BookingDetail() {
               <Panel><div className="grid gap-6 sm:grid-cols-[13rem_1fr]"><Photo src={b.hall.photos[0]?.url} alt={b.hall.name} className="aspect-[4/3] w-full rounded-sm" />
                 <dl><D k="Hall">{b.hall.name}</D><D k="Date">{longDate(b.startsAt)}</D><D k="Time">{clock(b.startsAt)} to {clock(b.endsAt)}{isoDay(b.startsAt) !== isoDay(b.endsAt) && " the next day"}</D><D k="Guests">{b.guestCount} <span className="text-taupe">(hall holds {b.hall.capacityMax})</span></D><D k="Booked by">{b.contactName}</D><D k="Phone"><a className="link tnum" href={`tel:${b.contactPhone}`}>{localPhone(b.contactPhone)}</a> <a className="link ml-3" href={waLink(b.contactPhone, `Hello ${b.contactName}, this is The Word Events Centre about your booking ${b.reference}.`)} target="_blank" rel="noreferrer">WhatsApp</a></D>{b.contactEmail && <D k="Email"><a className="link" href={`mailto:${b.contactEmail}`}>{b.contactEmail}</a></D>}<D k="Requests">{b.specialRequests ?? <span className="text-taupe">None</span>}</D><D k="Received">{stamp(b.createdAt)}, {b.source === "STAFF" ? "entered by staff" : "from the website"}</D><D k="Record"><Link className="link" to={`/admin/customers/${b.customerId}`}>Customer history</Link></D></dl></div></Panel>
               <Panel title="Payments" flush>
-                <Table rows={b.payments} empty={b.status === "PENDING" ? "Accept the booking before taking a payment." : "No payments recorded yet."} cols={[
-                  { head: "Date", cell: (p) => <span className={p.voidedAt ? "line-through opacity-60" : ""}>{shortDate(p.receivedAt)}</span> },
-                  { head: "Method", cell: (p) => <>{METHODS[p.method]}{(p.reference || p.note) && <span className="block text-sm text-taupe">{[p.reference, p.note].filter(Boolean).join(", ")}</span>}</> },
-                  { head: "Recorded by", cell: (p) => p.recordedBy?.name ?? "Customer page" },
-                  { head: "Amount", right: true, cell: (p) => <span className={p.voidedAt ? "line-through opacity-60" : "font-semibold"}>{ghs(p.amount)}</span> },
-                  ...(can("payments.void") ? [{ head: "", right: true, cell: (p: any) => (p.voidedAt ? <span className="text-sm text-taupe">Voided</span> : <button className="text-sm font-medium text-danger hover:underline" onClick={() => setVoiding(p.id)}>Void</button>) }] : []),
+                <Table rows={b.payments} empty={b.status === "PENDING" ? "Accept the booking before taking a payment." : "No payments yet."} cols={[
+                  { head: "Date", cell: (p) => shortDate(p.receivedAt ?? p.createdAt) },
+                  { head: "Method", cell: (p) => <>{METHOD[p.method]}{(p.reference || p.note) && <span className="block text-sm break-all text-taupe">{[p.reference, p.note].filter(Boolean).join(", ")}</span>}{p.refunds.map((r) => <span key={r.id} className="block text-sm text-taupe">Refund {ghs(r.amount)}, {{ PENDING: "waiting for Paystack", PROCESSED: "done", FAILED: "failed" }[r.status]}: {r.reason}</span>)}</> },
+                  { head: "Status", cell: (p) => <>{PAID[p.status]}<span className="block text-sm text-taupe">{p.recordedBy?.name ?? "Customer"}</span></> },
+                  { head: "Amount", right: true, cell: (p) => <span className={p.status === "SUCCESS" ? "font-semibold" : "text-taupe"}>{ghs(p.amount)}</span> },
+                  { head: "", right: true, className: "print:hidden", cell: (p) => <span className="flex justify-end gap-3 text-sm">
+                    {p.status === "SUCCESS" && <button className="link" onClick={() => receipt.mutate(p)}>Receipt</button>}
+                    {can("payments.record") && p.method === "PAYSTACK" && (p.status === "PENDING" || p.refunds.some((r) => r.status === "PENDING")) && <button className="link" onClick={() => check.mutate(p.id)}>Check</button>}
+                    {can("payments.refund") && p.status === "SUCCESS" && p.refundTotal < p.amount && <button className="font-medium text-danger hover:underline" onClick={() => setRefunding(p)}>Refund</button>}
+                  </span> },
                 ]} />
               </Panel>
-              <Panel title="Internal notes">
-                <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (note.trim()) addNote.mutate(); }}><Input aria-label="New note" placeholder="Only staff can see notes" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /><Button type="submit" variant="outline" busy={addNote.isPending} disabled={!note.trim()}>Add note</Button></form>
-                <ul className="mt-4 space-y-3">{b.notes.map((n) => <li key={n.id} className="border-l-2 border-champagne pl-3"><p className="whitespace-pre-wrap">{n.body}</p><p className="text-sm text-taupe">{n.author?.name ?? "Former staff"}, {stamp(n.createdAt)}</p></li>)}</ul>
+              <Panel title="Internal notes" className="print:hidden">
+                <form className={can("bookings.create") ? "flex flex-col gap-2 sm:flex-row" : "hidden"} onSubmit={(e) => { e.preventDefault(); if (note.trim()) addNote.mutate(); }}><Input aria-label="New note" placeholder="Only staff can see notes" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /><Button type="submit" variant="outline" busy={addNote.isPending} disabled={!note.trim()}>Add note</Button></form>
+                <ul className="mt-4 space-y-3">{b.notes.map((n) => <li key={n.id} className="border-l-2 border-champagne pl-3"><p className="whitespace-pre-wrap">{n.body}</p><p className="text-sm text-taupe">{n.author.name}, {stamp(n.createdAt)}</p></li>)}</ul>
               </Panel>
             </div>
             <div className="space-y-6">
@@ -171,13 +179,13 @@ export function BookingDetail() {
                 {b.status === "PENDING" && <p className="text-sm text-taupe">Nothing is owed until you accept the request.</p>}
                 {b.services.some((s) => s.price === null) && manage && <p className="text-sm text-taupe">Use Edit details to add the price of quoted services.</p>}
               </dl></Panel>
-              <Panel title="History"><ol className="space-y-3">{b.activities.map((a) => <li key={a.id}><p>{a.message}</p><p className="text-sm text-taupe">{stamp(a.createdAt)}, {a.user?.name ?? "Website"}</p></li>)}</ol></Panel>
+              <Panel title="History" className="print:hidden"><ol className="space-y-3">{b.activities.map((a) => <li key={a.id}><p>{a.message}</p><p className="text-sm text-taupe">{stamp(a.createdAt)}, {a.user?.name ?? "Website"}</p></li>)}</ol></Panel>
             </div>
           </div>
           <Dialog open={modal === "edit"} onOpenChange={() => setModal(null)} title="Edit booking" wide>{modal === "edit" && <BookingForm booking={b} onDone={() => setModal(null)} />}</Dialog>
           <Dialog open={modal === "pay"} onOpenChange={() => setModal(null)} title="Record a payment" description={`${ghs(b.balance)} is outstanding on this booking.`}>{modal === "pay" && <PayForm id={b.id} balance={b.balance} onDone={() => setModal(null)} />}</Dialog>
-          <Confirm open={modal === "cancel"} onClose={() => setModal(null)} title={b.status === "PENDING" ? "Reject this request?" : "Cancel this booking?"} text={`${b.hall.name} on ${shortDate(b.startsAt)} becomes available again.${b.paid ? ` ${ghs(b.paid)} has been received. Arrange any refund separately.` : ""}`} action={b.status === "PENDING" ? "Reject request" : "Cancel booking"} busy={status.isPending} onConfirm={() => status.mutate({ status: "CANCELLED", reason })}><Field label="Reason (the customer can see this)"><Input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></Confirm>
-          <Confirm open={voiding !== null} onClose={() => setVoiding(null)} title="Void this payment?" text="It stays on the record, crossed out, and the balance goes back up." action="Void payment" busy={voidPay.isPending} onConfirm={() => voiding !== null && voidPay.mutate(voiding)} />
+          <Confirm open={modal === "cancel"} onClose={() => setModal(null)} title={b.status === "PENDING" ? "Reject this request?" : "Cancel this booking?"} text={`${b.hall.name} on ${shortDate(b.startsAt)} becomes available again.${b.paid ? ` ${ghs(b.paid)} has been received. Refund it from the payments list.` : ""}`} action={b.status === "PENDING" ? "Reject request" : "Cancel booking"} busy={status.isPending} onConfirm={() => status.mutate({ status: "CANCELLED", reason })}><Field label="Reason (the customer can see this)"><Input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field></Confirm>
+          <Dialog open={!!refunding} onOpenChange={() => setRefunding(null)} title="Refund a payment" description={refunding?.method === "PAYSTACK" ? "Paystack sends this money back to the customer." : "This records money you have given back yourself."}>{refunding && <RefundForm id={b.id} payment={refunding} onDone={() => setRefunding(null)} />}</Dialog>
         </Page>
       )}
     </Load>
@@ -199,6 +207,18 @@ function PayForm({ id, balance, onDone }: { id: number; balance: number; onDone:
       </div>
       <p className="mt-4 text-sm text-taupe">This only records money you have already received. It does not charge anyone.</p>
       <FormEnd onCancel={onDone} busy={save.isPending} label="Record payment" />
+    </form>
+  );
+}
+
+function RefundForm({ id, payment, onDone }: { id: number; payment: Payment; onDone: () => void }) {
+  const [f, setF] = useState({ amount: String((payment.amount - payment.refundTotal) / 100), reason: "" });
+  const save = useSave(() => api(`/admin/bookings/${id}/payments/${payment.id}/refund`, { method: "POST", body: { reason: f.reason, amount: toPesewas(f.amount) } }), payment.method === "PAYSTACK" ? "Refund sent to Paystack" : "Refund recorded", onDone);
+  return (
+    <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <Field label="Amount (GH₵)" error={save.fields.amount}><Input inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+      <Field label="Reason" error={save.fields.reason}><Input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
+      <FormEnd onCancel={onDone} busy={save.isPending} label="Refund" />
     </form>
   );
 }

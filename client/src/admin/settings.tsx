@@ -1,55 +1,70 @@
-import { useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Fragment, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Photo } from "@/components/photo";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
-import { api, type Hall } from "@/lib/api";
-import { cn, ghs, localPhone, toPesewas } from "@/lib/utils";
-import { Load, Page, Panel, useAdmin, useSave } from "./kit";
+import { api, type Business } from "@/lib/api";
+import { localPhone, toPesewas } from "@/lib/utils";
+import { PhotoPicker } from "./halls";
+import { Load, Page, Panel, Tabs, useAdmin, useSave } from "./kit";
 
-type S = { businessName: string; tagline: string; phone: string; whatsapp: string; email: string | null; address: string; plusCode: string; directionsUrl: string; openingInfo: string; oneEventPerDay: boolean; defaultDurationHrs: number; turnaroundHours: number; minNoticeDays: number; maxAdvanceMonths: number; depositPercent: number; paymentInstructions: string; simulatedPayments: boolean };
-const TABS = { business: "Business and contact", booking: "Booking rules", prices: "Hall prices", payments: "Payments" };
+type Settings = Business & Record<string, any> & { connected: Record<"paystack" | "cloudinary" | "email", boolean> };
+type Kind = "text" | "phone" | "long" | "number" | "money" | "switch" | "lines";
+type Item = [key: string, label: string, kind: Kind, hint?: string];
+const TABS: Record<string, string> = { business: "Business", website: "Website words", booking: "Booking rules", payments: "Payments", legal: "Privacy and terms", connected: "Connected services" };
+const ITEMS: Record<string, Item[]> = {
+  business: [["businessName", "Business name", "text"], ["phone", "Phone", "phone"], ["whatsapp", "WhatsApp", "phone"], ["email", "Email", "text", "Shown on the website when filled in."], ["address", "Address", "text"], ["openingInfo", "Opening information", "text"], ["plusCode", "Google Maps code", "text", "Sets the map on the contact page."], ["directionsUrl", "Directions link", "text"], ["instagram", "Instagram link", "text"], ["facebook", "Facebook link", "text"], ["tiktok", "TikTok link", "text"]],
+  website: [["tagline", "Homepage headline", "text"], ["heroText", "Line under the headline", "text"], ["aboutTitle", "About us heading", "text"], ["aboutText", "About us", "long", "Leave an empty line between paragraphs."], ["seoTitle", "Title in Google", "text", "Up to 70 characters."], ["seoDescription", "Description in Google", "text", "Up to 170 characters."]],
+  booking: [["requireApproval", "Approve each request before the customer pays", "switch", "When off, customers go straight to payment."], ["oneEventPerDay", "One event per hall each day online", "switch", "Staff can still add a second event when the times do not clash."], ["requestHoldHours", "Hold a new request for (hours)", "number", "Unanswered requests then cancel themselves."], ["paymentHoldHours", "Time to pay after approval (hours)", "number", "Unpaid bookings then cancel themselves."], ["setupHours", "Kept free before each event (hours)", "number"], ["cleanupHours", "Kept free after each event (hours)", "number"], ["defaultDurationHrs", "Usual event length (hours)", "number"], ["minNoticeDays", "Shortest notice (days)", "number"], ["maxAdvanceMonths", "Book up to (months ahead)", "number"], ["checklist", "Jobs added to every confirmed event, one per line", "lines"]],
+  payments: [["allowFull", "Customers can pay in full", "switch"], ["allowDeposit", "Customers can pay a deposit", "switch"], ["depositPercent", "Deposit (% of total)", "number"], ["depositAmount", "Deposit (GH₵)", "money"], ["balanceDueDays", "Balance due before the event (days)", "number"], ["reminderDays", "Send reminders (days before)", "number"], ["paymentInstructions", "How to pay at the office", "long"]],
+  legal: [["privacyText", "Privacy policy", "long", "An empty line starts a new section. Its first line is the heading."], ["termsText", "Terms and conditions", "long", "Have the owner approve these before going live."]],
+};
+const SERVICES = { paystack: ["Paystack", "Online payments"], cloudinary: ["Cloudinary", "Photo uploads"], email: ["Email", "Booking emails to customers"] } as const;
+
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") ?? "business") as keyof typeof TABS;
-  const q = useAdmin<S>("/settings");
+  const tab = params.get("tab") ?? "business";
+  const q = useAdmin<Settings>("/settings");
+  const hero = useSave((files: FileList) => { const fd = new FormData(); fd.append("photos", files[0]!); return api("/admin/hero", { method: "POST", body: fd }); }, "Homepage photo changed");
   return (
-    <Page title="Settings" sub={<>Manage <Link className="link" to="/admin/staff">staff accounts</Link> and the <Link className="link" to="/admin/gallery">website gallery</Link> on their own pages.</>}>
-      <div className="mb-5 flex flex-wrap gap-2">{Object.entries(TABS).map(([k, v]) => <button key={k} aria-pressed={tab === k} onClick={() => setParams({ tab: k }, { replace: true })} className={cn("h-10 rounded-sm border px-4 text-[0.95rem] font-medium", tab === k ? "border-charcoal bg-charcoal text-ivory" : "bg-white hover:border-charcoal")}>{v}</button>)}</div>
-      <Load q={q}>{q.data && (tab === "prices" ? <Prices /> : <Form key={tab} s={q.data} tab={tab} />)}</Load>
+    <Page title="Settings">
+      <Tabs tabs={TABS} value={tab} onChange={(k) => setParams({ tab: k }, { replace: true })} />
+      <Load q={q}>{q.data && (tab === "connected" ? (
+        <Panel className="max-w-3xl"><p className="mb-2 text-taupe">Keys are kept on the server, never here.</p><ul className="divide-y">{Object.entries(SERVICES).map(([k, [name, does]]) => <li key={k} className="flex justify-between gap-6 py-3"><span><strong>{name}</strong><span className="block text-taupe">{does}</span></span><span className={q.data!.connected[k as keyof typeof SERVICES] ? "font-semibold text-free-ink" : "text-taupe"}>{q.data!.connected[k as keyof typeof SERVICES] ? "Connected" : "Not set up"}</span></li>)}</ul></Panel>
+      ) : (
+        <div className="max-w-3xl space-y-6">
+          <Form key={tab} s={q.data} tab={tab} />
+          {tab === "website" && <Panel title="Homepage photo"><Photo src={q.data.heroImage.url} alt="The current homepage photo" className="mb-4 aspect-[21/9] w-full" /><PhotoPicker busy={hero.isPending} onPick={(f) => hero.mutate(f)} /></Panel>}
+        </div>
+      ))}</Load>
     </Page>
   );
 }
 
-function Form({ s, tab }: { s: S; tab: "business" | "booking" | "payments" | "prices" }) {
-  const [f, setF] = useState<any>({ ...s, email: s.email ?? "", phone: localPhone(s.phone), whatsapp: localPhone(s.whatsapp) });
-  const KEYS: Record<string, (keyof S)[]> = { business: ["businessName", "tagline", "phone", "whatsapp", "email", "address", "plusCode", "directionsUrl", "openingInfo"], booking: ["oneEventPerDay", "defaultDurationHrs", "turnaroundHours", "minNoticeDays", "maxAdvanceMonths"], payments: ["depositPercent", "paymentInstructions", "simulatedPayments"] };
-  const save = useSave(() => api("/admin/settings", { method: "PUT", body: Object.fromEntries(KEYS[tab]!.map((k) => [k, typeof s[k] === "number" ? (f[k] === "" ? undefined : Number(f[k])) : f[k]])) }), "Settings saved");
-  const T = (k: keyof S, label: string, hint?: string, cls = "", type = "text") => <Field label={label} hint={hint} error={save.fields[k]} className={cls}><Input type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>;
-  const Tog = (k: keyof S, label: string, hint: ReactNode) => <label className="flex items-start justify-between gap-6 border-b py-4 sm:col-span-2"><span><span className="font-semibold">{label}</span><span className="block text-taupe">{hint}</span></span><Switch checked={f[k]} onCheckedChange={(v) => setF({ ...f, [k]: v })} /></label>;
+const show = (v: any, kind: Kind) => (kind === "phone" ? localPhone(v) : kind === "money" ? String(v / 100) : kind === "lines" ? v.join("\n") : kind === "switch" ? v : String(v ?? ""));
+const read = (v: any, kind: Kind) => (kind === "number" ? Number(v) : kind === "money" ? toPesewas(v) : kind === "lines" ? v.split("\n").map((x: string) => x.trim()).filter(Boolean) : v);
+
+function Form({ s, tab }: { s: Settings; tab: string }) {
+  const items = ITEMS[tab] ?? ITEMS.business!;
+  const [f, setF] = useState<Record<string, any>>(() => ({ depositType: s.depositType, ...Object.fromEntries(items.map(([k, , kind]) => [k, show(s[k], kind)])) }));
+  const save = useSave(() => api("/admin/settings", { method: "PUT", body: { ...Object.fromEntries(items.map(([k, , kind]) => [k, read(f[k], kind)])), ...(tab === "payments" ? { depositType: f.depositType } : {}) } }), "Settings saved");
+  const set = (k: string, v: any) => setF({ ...f, [k]: v });
+  const hidden = (k: string) => (k.startsWith("deposit") && !f.allowDeposit) || (k === "depositPercent" && f.depositType !== "PERCENT") || (k === "depositAmount" && f.depositType !== "AMOUNT");
   return (
-    <Panel className="max-w-3xl">
+    <Panel>
       <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div className="grid gap-5 sm:grid-cols-2">
-          {tab === "business" && <>{T("businessName", "Business name")}{T("tagline", "Tagline")}{T("phone", "Phone", undefined, "", "tel")}{T("whatsapp", "WhatsApp", "Links use the +233 form automatically.", "", "tel")}{T("email", "Email (optional)", "None is published on the current website.", "", "email")}{T("openingInfo", "Opening information")}{T("address", "Address", undefined, "sm:col-span-2")}{T("plusCode", "Google Maps code", "Sets the map on the contact page.")}{T("directionsUrl", "Directions link", undefined, "", "url")}</>}
-          {tab === "booking" && <>{Tog("oneEventPerDay", "One event per hall each day", "Online, a hall with any event that day shows as booked. Staff can still add a second event when the times do not clash.")}{T("defaultDurationHrs", "Usual event length (hours)", "Customers can change it.", "", "number")}{T("turnaroundHours", "Gap between events (hours)", "Kept free for cleaning and set-up.", "", "number")}{T("minNoticeDays", "Shortest notice (days)", "0 allows bookings for today.", "", "number")}{T("maxAdvanceMonths", "Book up to (months ahead)", undefined, "", "number")}</>}
-          {tab === "payments" && <>{T("depositPercent", "Deposit (% of total)", "Shown to customers once you accept a booking.", "", "number")}<Field label="Payment instructions" hint="Customers see this while a booking awaits payment." error={save.fields.paymentInstructions} className="sm:col-span-2"><Textarea rows={4} value={f.paymentInstructions} onChange={(e) => setF({ ...f, paymentInstructions: e.target.value })} /></Field>{Tog("simulatedPayments", "Simulated deposit button", "For demonstrations only. Adds a button that records a pretend deposit. Switch it off before going live.")}</>}
+          {items.filter(([k]) => tab !== "payments" || !hidden(k)).map(([k, label, kind, hint]) => kind === "switch" ? (
+            <Fragment key={k}><label className="flex items-start justify-between gap-6 border-b pb-4 sm:col-span-2"><span><span className="font-semibold">{label}</span>{hint && <span className="block text-taupe">{hint}</span>}</span><Switch checked={f[k]} onCheckedChange={(v) => set(k, v)} /></label>{k === "allowDeposit" && f.allowDeposit && <Field label="Deposit is"><Select value={f.depositType} onChange={(e) => set("depositType", e.target.value)}><option value="PERCENT">A share of the total</option><option value="AMOUNT">A fixed amount</option></Select></Field>}</Fragment>
+          ) : (
+            <Field key={k} label={label} hint={hint} error={save.fields[k]} className={["long", "lines"].includes(kind) || /address|seoDesc|tagline|heroText/.test(k) ? "sm:col-span-2" : ""}>
+              {["long", "lines"].includes(kind) ? <Textarea rows={tab === "legal" ? 16 : 6} value={f[k]} onChange={(e) => set(k, e.target.value)} /> : <Input type={kind === "number" ? "number" : "text"} value={f[k]} onChange={(e) => set(k, e.target.value)} />}
+            </Field>
+          ))}
         </div>
         <div className="mt-6 flex justify-end"><Button type="submit" busy={save.isPending}>Save settings</Button></div>
       </form>
     </Panel>
   );
-}
-
-function Prices() {
-  const q = useAdmin<Hall[]>("/halls");
-  return <Load q={q}><Panel className="max-w-3xl"><p className="mb-2 text-taupe">New prices apply to new bookings. Bookings already made keep theirs.</p><ul className="divide-y">{q.data?.map((h) => <PriceRow key={`${h.id}-${h.venuePrice}-${h.cleaningFee}`} h={h} />)}</ul></Panel></Load>;
-}
-function PriceRow({ h }: { h: Hall }) {
-  const [v, setV] = useState(String(h.venuePrice / 100));
-  const [c, setC] = useState(String(h.cleaningFee / 100));
-  const save = useSave(() => api(`/admin/halls/${h.id}`, { method: "PATCH", body: { venuePrice: toPesewas(v), cleaningFee: toPesewas(c) } }), `${h.name} price saved`);
-  const total = toPesewas(v) + toPesewas(c);
-  const dirty = toPesewas(v) !== h.venuePrice || toPesewas(c) !== h.cleaningFee;
-  return <li><form noValidate className="grid items-end gap-3 py-4 sm:grid-cols-[1fr_8rem_8rem_5.5rem]" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}><p className="sm:pb-2"><span className="font-semibold">{h.name}</span><span className="tnum block text-sm text-taupe">Total {Number.isFinite(total) ? ghs(total) : "needs both prices"}</span></p><Field label="Venue (GH₵)" error={save.fields.venuePrice}><Input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} /></Field><Field label="Cleaning (GH₵)" error={save.fields.cleaningFee}><Input inputMode="decimal" value={c} onChange={(e) => setC(e.target.value)} /></Field><Button type="submit" variant={dirty ? "primary" : "outline"} disabled={!dirty} busy={save.isPending}>Save</Button></form></li>;
 }

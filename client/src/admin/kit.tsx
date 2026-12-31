@@ -3,11 +3,10 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { api, ApiError, queryClient } from "@/lib/api";
+import { api, ApiError, queryClient, type Me, type Role } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export type Me = { id: number; name: string; email: string; role: "SUPER_ADMIN" | "MANAGER" | "RECEPTIONIST"; permissions: string[] };
-export const ROLE = { SUPER_ADMIN: "Super Admin", MANAGER: "Manager", RECEPTIONIST: "Receptionist" } as const;
+export const ROLE: Record<Role, string> = { SUPER_ADMIN: "Super Admin", MANAGER: "Manager", RECEPTIONIST: "Receptionist", ACCOUNTANT: "Accountant", STAFF: "Staff" };
 export const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
 /** Hides what a role cannot use. The server makes the real decision on every request. */
@@ -81,4 +80,8 @@ export function Confirm({ open, onClose, title, text, action, onConfirm, busy, c
 }
 export const FormEnd = ({ onCancel, busy, label }: { onCancel: () => void; busy?: boolean; label: string }) => (
   <div className="mt-6 flex justify-end gap-2 border-t pt-5"><Button variant="ghost" onClick={onCancel}>Cancel</Button><Button type="submit" busy={busy}>{label}</Button></div>
+);
+
+export const Tabs = ({ tabs, value, onChange }: { tabs: Record<string, string>; value: string; onChange: (k: string) => void }) => (
+  <div className="mb-5 flex flex-wrap gap-2" role="group">{Object.entries(tabs).map(([k, v]) => <button key={k} aria-pressed={value === k} onClick={() => onChange(k)} className={cn("h-10 rounded-sm border px-4 text-[0.95rem] font-medium", value === k ? "border-charcoal bg-charcoal text-ivory" : "bg-white hover:border-charcoal")}>{v}</button>)}</div>
 );

@@ -8,4 +8,3 @@ const TONE: Record<Status, string> = {
 export const StatusBadge = ({ status, className }: { status: Status; className?: string }) => (
   <span className={cn("inline-block rounded-sm px-2 py-0.5 text-sm font-semibold whitespace-nowrap", TONE[status], className)}>{STATUS[status]}</span>
 );
-export const DemoTag = () => <span className="inline-block rounded-sm border border-bronze/40 px-1.5 text-xs font-semibold text-bronze">Demo</span>;

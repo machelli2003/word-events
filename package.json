@@ -2,18 +2,13 @@
   "name": "word-events-centre",
   "private": true,
   "version": "1.0.0",
-  "description": "The Word Events Centre: website, booking and event management demo by Machellix",
+  "description": "The Word Events Centre: website and booking system",
   "workspaces": [
     "client"
   ],
   "scripts": {
     "dev": "npm run dev -w client",
-    "build": "npm run build -w client",
-    "test": "npm run test -w client",
-    "photos": "node scripts/fetch-photos.mjs"
-  },
-  "devDependencies": {
-    "sharp": "^0.35.6"
+    "build": "npm run build -w client"
   },
   "engines": {
     "node": ">=20.19"

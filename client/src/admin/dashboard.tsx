@@ -1,19 +1,19 @@
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
-import { DemoTag, StatusBadge } from "@/components/ui/status";
+import { StatusBadge } from "@/components/ui/status";
 import type { Status } from "@/lib/api";
 import { clock, cn, ghs, monthName, plural, shortDate, stamp } from "@/lib/utils";
 import { Empty, Load, Page, Panel, useAdmin, useCan, useMe } from "./kit";
 
-type Item = { id: number; reference: string; contactName: string; eventType: string; startsAt: string; endsAt: string; guestCount: number; status: Status; isDemo: boolean; hall: { name: string } };
+type Item = { id: number; reference: string; contactName: string; eventType: string; startsAt: string; endsAt: string; guestCount: number; status: Status; hall: { name: string } };
 type Data = {
-  counts: Record<"total" | "pending" | "awaiting" | "confirmed" | "completed" | "cancelled", number>; today: Item[]; upcoming: Item[]; newEnquiries: number;
-  activity: { id: number; message: string; createdAt: string; user: { name: string } | null; booking: { id: number; reference: string; contactName: string } }[];
+  counts: Record<"total" | "pending" | "awaiting_payment" | "confirmed" | "completed" | "cancelled", number>; today: Item[]; upcoming: Item[]; newEnquiries: number;
+  activity: { id: string; message: string; createdAt: string; user: { name: string } | null; booking: { id: number; reference: string; contactName: string } }[];
   occupancy: { name: string; days: number; percent: number }[];
-  money: { months: { month: string; income: number; expenses: number }[]; monthRevenue: number; monthSimulated: number; outstanding: number; outstandingCount: number } | null;
+  money: { months: { month: string; income: number; expenses: number }[]; total: number; outstanding: number; outstandingCount: number } | null;
 };
-const short = (n: number) => (n >= 100_000 ? `${Math.round(n / 100_000)}k` : String(n / 100));
+const short = (n: number) => (n >= 100_000 ? `${+(n / 100_000).toFixed(1)}k` : String(n / 100));
 const mon = (ym: string) => monthName(ym).slice(0, 3);
 
 export default function Dashboard() {
@@ -27,19 +27,19 @@ export default function Dashboard() {
     return to ? <Link to={to} className="block bg-white p-5 hover:bg-cream/50">{body}</Link> : <div className="bg-white p-5">{body}</div>;
   };
   return (
-    <Page title="Dashboard" sub={`Signed in as ${me.name}`} actions={<><Button asChild variant="outline"><Link to="/admin/calendar">Open calendar</Link></Button><Button asChild><Link to="/admin/bookings?new=1">New booking</Link></Button></>}>
+    <Page title="Dashboard" sub={`Signed in as ${me.name}`} actions={<>{can("calendar.view") && <Button asChild variant="outline"><Link to="/admin/calendar">Open calendar</Link></Button>}{can("bookings.create") && <Button asChild><Link to="/admin/bookings?new=1">New booking</Link></Button>}</>}>
       <Load q={q}>
         {d && (
           <div className="space-y-6">
             <dl className="grid gap-px overflow-hidden rounded-md border bg-line sm:grid-cols-2 xl:grid-cols-4">
               <Stat label="Pending requests" value={d.counts.pending} sub={d.counts.pending ? "Waiting for your reply" : "All answered"} to="/admin/bookings?status=PENDING" />
-              <Stat label="Confirmed" value={d.counts.confirmed} sub={`${d.counts.awaiting} awaiting payment`} to="/admin/bookings?status=CONFIRMED" />
-              <Stat label="Today's events" value={d.today.length} sub={`${d.upcoming.length ? `Next on ${shortDate(d.upcoming[0]!.startsAt)}` : "None coming up"}`} to="/admin/calendar" />
+              <Stat label="Confirmed" value={d.counts.confirmed} sub={`${d.counts.awaiting_payment} awaiting payment`} to="/admin/bookings?status=CONFIRMED" />
+              <Stat label="Today's events" value={d.today.length} sub={`${d.upcoming.length ? `Next on ${shortDate(d.upcoming[0]!.startsAt)}` : "None coming up"}`} to={can("calendar.view") ? "/admin/calendar" : undefined} />
               <Stat label="All bookings" value={d.counts.total} sub={`${d.counts.completed} completed, ${d.counts.cancelled} cancelled`} to="/admin/bookings" />
-              {d.money && <Stat label="Received this month" value={ghs(d.money.monthRevenue)} sub={d.money.monthSimulated ? `${ghs(d.money.monthSimulated)} of it simulated` : "Payments in, not bookings made"} to="/admin/expenses" />}
+              {d.money && <Stat label="Total revenue" value={ghs(d.money.total)} sub={`${ghs(d.money.months[5]!.income)} this month`} to={can("expenses.manage") ? "/admin/expenses" : undefined} />}
               {d.money && <Stat label="Outstanding" value={ghs(d.money.outstanding)} sub={`Across ${plural(d.money.outstandingCount, "booking")}`} to="/admin/reports?type=outstanding" />}
               <Stat label="Hall occupancy this month" value={`${rate}%`} sub="Average share of days in use" />
-              <Stat label="New enquiries" value={d.newEnquiries} sub="From the website" to="/admin/enquiries" />
+              <Stat label="New enquiries" value={d.newEnquiries} sub="From the website" to={can("enquiries.manage") ? "/admin/enquiries" : undefined} />
             </dl>
             <div className="grid gap-6 xl:grid-cols-3">
               {d.money && (
@@ -66,10 +66,9 @@ export default function Dashboard() {
               {d.money && <EventList title="Today's events" items={d.today} empty="No events today." />}
               <EventList title="Coming up" items={d.upcoming} empty="Nothing booked ahead yet." dated />
               <Panel title="Recent booking activity">
-                <ol className="space-y-3.5">{d.activity.map((a) => <li key={a.id} className="text-[0.95rem]"><Link to={`/admin/bookings/${a.booking.id}`} className="font-medium hover:underline">{a.booking.contactName}</Link><span className="block">{a.message}</span><span className="text-sm text-taupe">{stamp(a.createdAt)}, {a.user?.name ?? "Website"}</span></li>)}</ol>
+                <ol className="space-y-3.5">{!d.activity.length && <li className="text-taupe">Nothing yet.</li>}{d.activity.map((a) => <li key={a.id} className="text-[0.95rem]"><Link to={`/admin/bookings/${a.booking.id}`} className="font-medium hover:underline">{a.booking.contactName}</Link><span className="block">{a.message}</span><span className="text-sm text-taupe">{stamp(a.createdAt)}, {a.user?.name ?? "Website"}</span></li>)}</ol>
               </Panel>
             </div>
-            {!can("finance.view") && <p className="text-taupe">Revenue figures are shown to managers and owners.</p>}
           </div>
         )}
       </Load>
@@ -81,7 +80,7 @@ function EventList({ title, items, empty, dated }: { title: string; items: Item[
   return (
     <Panel title={title} flush>
       {items.length ? <ul className="divide-y border-t">{items.map((b) => (
-        <li key={b.id}><Link to={`/admin/bookings/${b.id}`} className="block px-5 py-3 hover:bg-cream/50"><span className="flex items-start justify-between gap-3"><span className="font-medium">{b.eventType}, {b.contactName}</span><StatusBadge status={b.status} /></span><span className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-taupe")}>{dated ? `${shortDate(b.startsAt)}, ` : ""}{clock(b.startsAt)} to {clock(b.endsAt)}, {b.hall.name} {b.isDemo && <DemoTag />}</span></Link></li>
+        <li key={b.id}><Link to={`/admin/bookings/${b.id}`} className="block px-5 py-3 hover:bg-cream/50"><span className="flex items-start justify-between gap-3"><span className="font-medium">{b.eventType}, {b.contactName}</span><StatusBadge status={b.status} /></span><span className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-taupe")}>{dated ? `${shortDate(b.startsAt)}, ` : ""}{clock(b.startsAt)} to {clock(b.endsAt)}, {b.hall.name}</span></Link></li>
       ))}</ul> : <Empty>{empty}</Empty>}
     </Panel>
   );

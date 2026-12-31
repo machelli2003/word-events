@@ -10,8 +10,16 @@ import { cn, localPhone, waLink } from "@/lib/utils";
 const LOGO = "/images/word-events-centre/branding/logo.jpg";
 const NAV = [["/halls", "Halls"], ["/events", "Events"], ["/facilities", "Facilities"], ["/gallery", "Gallery"], ["/about", "About"], ["/contact", "Contact"]] as const;
 
-export function usePage(title: string) {
-  useEffect(() => { document.title = title === "Home" ? "The Word Events Centre, Achiaman, Amasaman" : `${title} | The Word Events Centre`; }, [title]);
+/** Sets the page's title and description for browsers, search engines and shared links. */
+export function usePage(title: string, description?: string) {
+  const seo = useSite().data?.business;
+  useEffect(() => {
+    document.title = title === "Home" ? (seo?.seoTitle ?? "The Word Events Centre") : `${title} | The Word Events Centre`;
+    const text = description ?? seo?.seoDescription;
+    const url = location.origin + location.pathname;
+    for (const [selector, value] of [['meta[name="description"]', text], ['meta[property="og:description"]', text], ['meta[property="og:title"]', document.title], ['meta[property="og:url"]', url]]) if (value) document.querySelector(selector!)?.setAttribute("content", value);
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
+  }, [title, description, seo]);
 }
 
 export function ScrollToTop() {
@@ -36,7 +44,7 @@ export const Wordmark = ({ dark }: { dark?: boolean }) => (
 );
 
 /** Pages that open on a full-width photograph, where the header starts clear. */
-const PHOTO_PAGES = ["/", "/halls", "/events", "/facilities", "/gallery", "/about", "/contact", "/book", "/find-booking"];
+const PHOTO_PAGES = ["/", "/halls", "/events", "/facilities", "/gallery", "/about", "/contact", "/book", "/find-booking", "/packages", "/privacy", "/terms"];
 
 function Header({ phone }: { phone: string }) {
   const [open, setOpen] = useState(false);
@@ -90,7 +98,7 @@ function Footer({ business: b, halls }: Site) {
       <div className="wrap grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr] lg:py-20">
         <div>
           <Wordmark dark />
-          <p className="mt-5 max-w-xs leading-relaxed text-ivory/65">Five event halls around one garden courtyard in Achiaman, for weddings, conferences, church programmes and celebrations.</p>
+          <p className="mt-5 max-w-xs leading-relaxed text-ivory/65">{b.heroText}</p>
           <p className="display mt-5 max-w-64 text-lg text-champagne">{b.tagline}</p>
         </div>
         <div>
@@ -109,12 +117,13 @@ function Footer({ business: b, halls }: Site) {
             <li><a className={line} href={b.directionsUrl} target="_blank" rel="noreferrer"><MapPin className="mt-0.5 size-4 shrink-0 text-champagne" aria-hidden /> {b.address}</a></li>
           </ul>
           <p className="mt-5 text-ivory/70">{b.openingInfo}.</p>
+          <p className="mt-4 flex gap-5">{([["Instagram", b.instagram], ["Facebook", b.facebook], ["TikTok", b.tiktok]] as const).map(([name, url]) => url && <a key={name} className="text-ivory/70 hover:text-champagne" href={url} target="_blank" rel="noreferrer">{name}</a>)}</p>
         </div>
       </div>
       <div className="border-t border-ivory/10">
         <div className="wrap flex flex-wrap justify-between gap-x-8 gap-y-2 py-6 pr-24 text-xs text-ivory/60">
-          <p>Website concept by Machellix. Online bookings here are for demonstration only.</p>
-          <Link to="/admin/login" className="hover:text-ivory">Staff sign in</Link>
+          <p>© {new Date().getFullYear()} {b.businessName}. Website by Machellix.</p>
+          <p className="flex gap-6"><Link to="/privacy" className="hover:text-ivory">Privacy</Link><Link to="/terms" className="hover:text-ivory">Terms</Link><Link to="/admin/login" className="hover:text-ivory">Staff sign in</Link></p>
         </div>
       </div>
     </footer>
@@ -131,35 +140,37 @@ export function SiteLayout() {
       <div><Logo className="mx-auto mb-6 h-28" /><h1 className="display text-3xl">The site could not load</h1><p className="mt-2 text-taupe">Check your connection, or call us on 024 932 3268.</p><Button className="mt-6" onClick={() => void refetch()}>Try again</Button></div>
     </div>
   );
+  const { business: b, halls } = data;
+  const facts = { "@context": "https://schema.org", "@type": "EventVenue", name: b.businessName, description: b.seoDescription, telephone: b.phone, url: location.origin, image: new URL(b.heroImage.url, location.origin).href, hasMap: b.directionsUrl, address: { "@type": "PostalAddress", streetAddress: b.address, addressLocality: "Amasaman", addressRegion: "Greater Accra", addressCountry: "GH" }, maximumAttendeeCapacity: Math.max(0, ...halls.map((h) => h.capacityMax)), openingHours: "Mo-Su 00:00-24:00", sameAs: [b.instagram, b.facebook, b.tiktok].filter(Boolean) };
   return (
     <div className="site">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(facts).replace(/</g, "\\u003c") }} />
       <a href="#main" className="sr-only z-50 bg-champagne p-3 font-semibold focus:not-sr-only focus:fixed">Skip to content</a>
       <Header phone={data.business.phone} />
       <main id="main"><div key={pathname} className="animate-page"><Outlet context={data} /></div></main>
       <Footer {...data} />
-      {pathname !== "/book" && <a href={waLink(data.business.whatsapp, "Hello, I would like to ask about booking a hall at The Word Events Centre.")} target="_blank" rel="noreferrer" aria-label="Chat with us on WhatsApp" className="halo fixed right-5 bottom-5 z-30 grid size-14 place-items-center rounded-full bg-[#1faa53] text-white shadow-lg transition-transform hover:scale-105 print:hidden"><MessageCircle className="size-6" /></a>}
+      {!pathname.startsWith("/book") && <a href={waLink(data.business.whatsapp, "Hello, I would like to ask about booking a hall at The Word Events Centre.")} target="_blank" rel="noreferrer" aria-label="Chat with us on WhatsApp" className="halo fixed right-5 bottom-5 z-30 grid size-14 place-items-center rounded-full bg-[#1faa53] text-white shadow-lg transition-transform hover:scale-105 print:hidden"><MessageCircle className="size-6" /></a>}
     </div>
   );
 }
 
-export function PageHead({ title, eyebrow, image, position, children }: { title: string; eyebrow: string; image: string; position?: string; children?: ReactNode }) {
+export function PageHead({ title, image, position, children }: { title: string; image: string; position?: string; children?: ReactNode }) {
   return (
     <section className="on-dark relative flex min-h-[30rem] items-end overflow-hidden bg-charcoal-deep text-ivory lg:h-[58vh]">
       <img src={`/images/word-events-centre/${image}`} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: position }} fetchPriority="high" />
       <div className="absolute inset-0 bg-charcoal-deep/60" />
       <div className="wrap relative pt-36 pb-14 lg:pb-16">
-        <p className="eyebrow rise-in">{eyebrow}</p>
-        <h1 className="display rise-in mt-4 max-w-4xl text-4xl [animation-delay:120ms] sm:text-5xl lg:text-6xl">{title}</h1>
+        <h1 className="display rise-in max-w-4xl text-4xl [animation-delay:120ms] sm:text-5xl lg:text-6xl">{title}</h1>
         {children && <div className="rise-in [animation-delay:240ms] mt-5 max-w-xl text-lg text-ivory/80">{children}</div>}
       </div>
     </section>
   );
 }
 
-export function SectionHead({ eyebrow, title, center, action, children }: { eyebrow: string; title: string; center?: boolean; action?: ReactNode; children?: ReactNode }) {
+export function SectionHead({ title, center, action }: { title: string; center?: boolean; action?: ReactNode }) {
   return (
     <div className={cn("reveal mb-12 lg:mb-14", center ? "mx-auto max-w-2xl text-center" : "flex flex-wrap items-end justify-between gap-6")}>
-      <div className={cn(!center && "max-w-2xl")}><p className="eyebrow">{eyebrow}</p><h2 className="display mt-4 text-3xl sm:text-4xl lg:text-5xl">{title}</h2>{children && <div className="mt-4 text-taupe">{children}</div>}</div>
+      <h2 className="display text-3xl sm:text-4xl lg:text-5xl">{title}</h2>
       {action}
     </div>
   );

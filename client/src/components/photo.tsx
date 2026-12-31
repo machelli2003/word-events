@@ -1,6 +1,6 @@
 import { ImageOff } from "lucide-react";
 import { useState, type ImgHTMLAttributes } from "react";
-import { cn } from "@/lib/utils";
+import { cn, sized } from "@/lib/utils";
 
 /** Keeps the layout steady while loading and says so plainly if a file is missing. */
 export function Photo({ src, alt, className, eager, ...rest }: ImgHTMLAttributes<HTMLImageElement> & { eager?: boolean }) {
@@ -12,5 +12,5 @@ export function Photo({ src, alt, className, eager, ...rest }: ImgHTMLAttributes
       </div>
     );
   }
-  return <img src={src} alt={alt ?? ""} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" onError={() => setFailed(src)} className={cn("bg-cream object-cover", className)} {...rest} />;
+  return <img src={sized(src)} alt={alt ?? ""} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" onError={() => setFailed(src)} className={cn("bg-cream object-cover", className)} {...rest} />;
 }

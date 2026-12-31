@@ -10,7 +10,7 @@ import { api, type Hall } from "@/lib/api";
 import { cn, ghs, plural, toPesewas } from "@/lib/utils";
 import { Confirm, FormEnd, Load, Page, useAdmin, useCan, useSave } from "./kit";
 
-type H = Hall & { _count: { bookings: number } };
+type H = Hall & { bookingCount: number };
 export default function Halls() {
   const can = useCan()("halls.manage");
   const q = useAdmin<H[]>("/halls");
@@ -27,9 +27,9 @@ export default function Halls() {
           {q.data?.map((h) => (
             <li key={h.id} className={cn("grid gap-5 rounded-md border bg-white p-4 md:grid-cols-[14rem_1fr_auto]", !h.active && "bg-ivory")}>
               <Photo src={h.photos[0]?.url} alt={h.photos[0]?.alt ?? h.name} className={cn("aspect-[3/2] w-full rounded-sm", !h.active && "opacity-50 grayscale")} />
-              <div className="min-w-0"><h2 className="text-lg font-semibold">{h.name}</h2><p className="text-taupe">{capacity(h)}, {plural(h._count.bookings, "booking")} on record</p><p className="mt-2">{h.facilities.join(", ")}</p>
+              <div className="min-w-0"><h2 className="text-lg font-semibold">{h.name}</h2><p className="text-taupe">{capacity(h)}, {plural(h.bookingCount, "booking")} on record</p><p className="mt-2">{h.facilities.join(", ")}</p>
                 <dl className="tnum mt-3 flex flex-wrap gap-x-8 gap-y-1">{[["Venue", h.venuePrice], ["Cleaning", h.cleaningFee], ["Total", h.venuePrice + h.cleaningFee]].map(([k, v]) => <div key={k}><dt className="text-sm text-taupe">{k}</dt><dd className="font-semibold">{ghs(Number(v))}</dd></div>)}</dl></div>
-              {can && <div className="flex flex-wrap items-center gap-2 md:w-40 md:flex-col md:items-stretch"><label className="flex items-center justify-between gap-3 py-1.5"><span className="text-[0.95rem]">{h.active ? "Bookable" : "Hidden"}</span><Switch checked={h.active} onCheckedChange={(active) => toggle.mutate({ id: h.id, active })} aria-label={`${h.name} bookable`} /></label><Button variant="outline" size="sm" onClick={() => setEdit(h)}>Edit details</Button><Button variant="outline" size="sm" onClick={() => setPhotosOf(h.id)}>Photos ({h.photos.length})</Button>{!h._count.bookings && <Button variant="dangerGhost" size="sm" onClick={() => setDel(h)}>Delete</Button>}</div>}
+              {can && <div className="flex flex-wrap items-center gap-2 md:w-40 md:flex-col md:items-stretch"><label className="flex items-center justify-between gap-3 py-1.5"><span className="text-[0.95rem]">{h.active ? "Bookable" : "Hidden"}</span><Switch checked={h.active} onCheckedChange={(active) => toggle.mutate({ id: h.id, active })} aria-label={`${h.name} bookable`} /></label><Button variant="outline" size="sm" onClick={() => setEdit(h)}>Edit details</Button><Button variant="outline" size="sm" onClick={() => setPhotosOf(h.id)}>Photos ({h.photos.length})</Button>{!h.bookingCount && <Button variant="dangerGhost" size="sm" onClick={() => setDel(h)}>Delete</Button>}</div>}
             </li>
           ))}
         </ul>

@@ -1,7 +1,9 @@
 node_modules
-client/dist/images
+dist
 .env
+.venv
+__pycache__
+.pytest_cache
 .vercel
 *.log
-demo-log.txt
 .DS_Store

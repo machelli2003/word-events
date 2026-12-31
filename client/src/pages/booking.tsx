@@ -10,15 +10,15 @@ import { Photo } from "@/components/photo";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status";
-import { api, ApiError, EVENT_TYPES, queryClient, type Site, type Status } from "@/lib/api";
-import { clock, clockOf, cn, ghs, localPhone, longDate, waLink } from "@/lib/utils";
+import { api, ApiError, download, EVENT_TYPES, METHOD, queryClient, type Site, type Status } from "@/lib/api";
+import { clock, clockOf, cn, ghs, localPhone, longDate, shortDate, stamp, waLink } from "@/lib/utils";
 
 const STEPS = ["Your event", "Date and time", "Extras", "Your details", "Review"];
 type Form = { hall: string; eventType: string; guests: string; date: string; time: string; hours: number; services: number[]; fullName: string; phone: string; email: string; requests: string };
 const STEP_OF: Record<string, number> = { hallId: 0, eventType: 0, guestCount: 0, eventDate: 1, startTime: 1, durationHours: 1, serviceIds: 2, specialRequests: 2, fullName: 3, phone: 3, email: 3 };
 
 export function Book() {
-  usePage("Book your event");
+  usePage("Book your event", "Choose a hall, date and time, and send your booking request online.");
   const { halls, services, business } = useOutletContext<Site>();
   const [params] = useSearchParams();
   const go = useNavigate();
@@ -27,7 +27,7 @@ export function Book() {
   const head = useRef<HTMLHeadingElement>(null);
   const [f, setF] = useState<Form>(() => ({
     hall: halls.find((h) => h.slug === params.get("hall"))?.slug ?? "", eventType: EVENT_TYPES.find((t) => t === params.get("event")) ?? "", guests: (params.get("guests") ?? "").replace(/\D/g, "").slice(0, 5),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : "", time: "", hours: business.defaultDurationHrs, services: [], fullName: "", phone: "", email: "", requests: "",
+    date: /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : "", time: "", hours: business.defaultDurationHrs, services: services.filter((s) => String(s.id) === params.get("extra")).map((s) => s.id), fullName: "", phone: "", email: "", requests: "",
   }));
   const set = (patch: Partial<Form>, ...clear: string[]) => { setF((x) => ({ ...x, ...patch })); setErrors((e) => { const n = { ...e }; delete n.form; for (const k of clear) delete n[k]; return n; }); };
   const hall = halls.find((h) => h.slug === f.hall);
@@ -96,7 +96,7 @@ export function Book() {
 
   return (
     <>
-      <PageHead eyebrow="Reservations" title="Book your event" image="interiors/white-chairs.jpg"><p>Send a request in about three minutes. Your date is held while reception reviews it, and you pay nothing now.</p></PageHead>
+      <PageHead title="Book your event" image="interiors/white-chairs.jpg"><p>{business.requireApproval ? "Send a request. You pay after we accept it." : "Choose your hall, date and time, then pay to confirm."}</p></PageHead>
       <div id="booking" className="wrap grid scroll-mt-20 gap-10 py-10 lg:grid-cols-12 lg:py-16">
         <div className="lg:col-span-8">
           <ol className="mb-8 grid grid-cols-5 gap-2" aria-label="Booking steps">
@@ -153,12 +153,12 @@ export function Book() {
               <div className="space-y-8">
                 <fieldset>
                   <legend className="mb-1 font-semibold">Would you like any of these?</legend>
-                  <p className="mb-4 text-taupe">All optional. Where no price is shown, reception will quote you.</p>
+                  <p className="mb-4 text-taupe">All optional. We will quote you where no price is shown.</p>
                   <div className="divide-y border-y">
                     {services.map((s) => (
                       <label key={s.id} className="flex cursor-pointer items-start gap-4 py-3.5 hover:bg-paper">
                         <input type="checkbox" className="mt-1 size-5 accent-bronze" checked={f.services.includes(s.id)} onChange={(e) => set({ services: e.target.checked ? [...f.services, s.id] : f.services.filter((x) => x !== s.id) }, "serviceIds")} />
-                        <span className="flex-1"><span className="font-semibold">{s.name}</span><span className="block text-taupe">{s.description}</span></span>
+                        <span className="flex-1"><span className="font-semibold">{s.name}</span><span className="block text-taupe">{[s.description, ...s.includes].join(", ").replace(/\.,/g, ":")}</span></span>
                         <span className="tnum text-right text-[0.95rem]">{s.price === null ? <span className="text-taupe">Ask for a quote</span> : <strong>{ghs(s.price)}</strong>}</span>
                       </label>
                     ))}
@@ -182,14 +182,14 @@ export function Book() {
               <div className="space-y-6">
                 <div className="bg-paper p-5 sm:p-7">{summary}</div>
                 <dl className="space-y-2.5 bg-paper p-5 sm:p-7"><Line k="Name" v={f.fullName} /><Line k="Phone" v={f.phone} /><Line k="Email" v={f.email} />{f.requests && <Line k="Requests" v={f.requests} />}</dl>
-                <p className="flex gap-3 text-taupe"><Info className="mt-0.5 size-5 shrink-0 text-bronze" aria-hidden /> This sends a request, not a payment. Reception will confirm the hall and agree the deposit with you.</p>
+                <p className="flex gap-3 text-taupe"><Info className="mt-0.5 size-5 shrink-0 text-bronze" aria-hidden /> <span>{business.requireApproval ? "This sends a request, not a payment." : "You can pay on the next page."} By sending it you accept our <Link className="link" to="/terms" target="_blank">terms</Link> and <Link className="link" to="/privacy" target="_blank">privacy policy</Link>.</span></p>
               </div>
             )}
             </div>
 
             <div className="mt-10 flex items-center justify-between gap-4 border-t pt-6">
               {step > 0 ? <Button variant="ghost" onClick={() => { setErrors({}); move(step - 1); }}>Back</Button> : <span />}
-              <Button type="submit" size="lg" busy={submit.isPending}>{step < 4 ? "Continue" : "Send booking request"}</Button>
+              <Button type="submit" size="lg" busy={submit.isPending}>{step < 4 ? "Continue" : (business.requireApproval ? "Send booking request" : "Book and continue")}</Button>
             </div>
           </form>
         </div>
@@ -203,62 +203,79 @@ function Line({ k, v }: { k: string; v?: ReactNode }) {
   return <div className="flex justify-between gap-6"><dt className="shrink-0 text-taupe">{k}</dt><dd className={cn("min-w-0 text-right break-words", !v && "text-taupe/60")}>{v || "Not chosen"}</dd></div>;
 }
 
-type Public = { reference: string; status: Status; eventType: string; guestCount: number; startsAt: string; endsAt: string; specialRequests: string | null; cancelReason: string | null; hall: { name: string; slug: string; photo: { url: string; alt: string } | null }; contactName: string; contactPhone: string; contactEmail: string | null; hallPrice: number; cleaningFee: number; total: number; services: { name: string; price: number | null }[]; paid: number; balance: number; deposit: number; depositPercent: number; simulatedPayments: boolean; paymentInstructions: string | null };
+type Public = { reference: string; status: Status; eventType: string; guestCount: number; startsAt: string; endsAt: string; specialRequests: string | null; cancelReason: string | null; hall: { name: string; slug: string }; contactName: string; contactPhone: string; contactEmail: string | null; hallPrice: number; cleaningFee: number; total: number; services: { name: string; price: number | null }[]; payments: { id: number; amount: number; method: string; receivedAt: string; refunded: number }[]; paid: number; balance: number; balanceDue: string; deposit: number; options: { DEPOSIT?: number; FULL?: number }; expiresAt: string | null; paymentInstructions: string | null };
 const NEXT: Record<Status, string> = {
-  PENDING: "Reception is reviewing your request and will call you. Your date is held in the meantime.",
-  AWAITING_PAYMENT: "Your date is accepted. It is confirmed once the deposit is received.",
+  PENDING: "We are reviewing your request. Your date is held in the meantime.",
+  AWAITING_PAYMENT: "Your date is accepted. Pay to confirm it.",
   CONFIRMED: "You are booked. We look forward to hosting you.",
   COMPLETED: "Thank you for hosting with us.",
-  CANCELLED: "This booking has been cancelled and the date released.",
+  CANCELLED: "This booking is cancelled and the date is open again.",
 };
+/** The booking's private key sits after the # in its link, so it never reaches a server log. It is kept for this tab while the customer pays. */
+function useKey(reference: string) {
+  const [key] = useState(() => {
+    const name = `booking:${reference}`;
+    try { if (location.hash.length > 1) sessionStorage.setItem(name, location.hash.slice(1)); return sessionStorage.getItem(name) ?? ""; } catch { return location.hash.slice(1); }
+  });
+  return key;
+}
 
 export function BookingStatus() {
   const { reference = "" } = useParams();
+  const [params, setParams] = useSearchParams();
   const fresh = !!(useLocation().state as { fresh?: boolean } | null)?.fresh;
   // The celebration plays once, not again when the page is refreshed.
   useEffect(() => { if (fresh) history.replaceState({ ...history.state, usr: null }, ""); }, [fresh]);
   usePage(`Booking ${reference}`);
   const { business } = useOutletContext<Site>();
-  // The key sits after the # so it is never sent in a web address or written to server logs.
-  const [token] = useState(() => location.hash.slice(1));
-  const headers = { "X-Booking-Token": token };
-  const q = useQuery({ queryKey: ["booking", reference, token], queryFn: () => api<Public>(`/public/bookings/${reference}`, { headers }), refetchInterval: 20_000, staleTime: 0 });
-  const pay = useMutation({ mutationFn: () => api(`/public/bookings/${reference}/simulate-payment`, { method: "POST", body: {}, headers }), onSettled: () => void q.refetch() });
+  const headers = { "X-Booking-Token": useKey(reference) };
+  const q = useQuery({ queryKey: ["booking", reference], queryFn: () => api<Public>(`/public/bookings/${reference}`, { headers }), refetchInterval: 20_000, staleTime: 0 });
+  // Coming back from Paystack. The server asks Paystack what happened, and the page shows that answer.
+  const returned = params.get("reference");
+  const check = useMutation({ mutationFn: () => api<{ status: string }>("/public/payments/verify", { method: "POST", body: { reference: returned } }), onSettled: () => { setParams({}, { replace: true }); void q.refetch(); } });
+  useEffect(() => { if (returned && check.isIdle) check.mutate(); }, [returned]);
+  const pay = useMutation({ mutationFn: (kind: string) => api<{ url: string }>(`/public/bookings/${reference}/pay`, { method: "POST", body: { kind }, headers }), onSuccess: ({ url }) => location.assign(url), onError: () => void q.refetch() });
+  const receipt = useMutation({ mutationFn: (id: number) => download(`/public/bookings/${reference}/receipts/${id}`, `receipt-${reference}-${id}.pdf`, headers) });
   if (q.isPending) return <div className="wrap section text-taupe">Loading your booking.</div>;
   if (q.isError) return <div className="wrap section text-center"><h1 className="display text-3xl text-charcoal">We could not open that booking</h1><p className="mt-2 text-taupe">Look it up with your reference and phone number instead.</p><Button asChild className="mt-6"><Link to="/find-booking">Find my booking</Link></Button></div>;
   const b = q.data;
   const nextDay = b.startsAt.slice(0, 10) !== b.endsAt.slice(0, 10);
+  const { DEPOSIT, FULL } = b.options;
+  const result = check.isPending ? "Checking your payment with Paystack." : check.isError ? "We could not check your payment yet. This page will update once Paystack answers." : check.data && { SUCCESS: "Payment received. Thank you.", PENDING: "Paystack has not finished this payment yet. This page updates by itself.", FAILED: "That payment did not go through. Please try again.", CANCELLED: "That payment was not finished." }[check.data.status];
   return (
     <>
       <div className="on-dark bg-charcoal text-ivory print:bg-white print:text-ink">
         <div className="wrap py-12 lg:py-16">
-          {b.status === "PENDING" && <p className="flex items-center gap-4 font-semibold text-champagne print:hidden"><BookingTick celebrate={fresh} /> Request received</p>}
+          {fresh && <p className="flex items-center gap-4 font-semibold text-champagne print:hidden"><BookingTick celebrate /> {b.status === "PENDING" ? "Request received" : "Date held for you"}</p>}
           <h1 className="display mt-2 text-4xl sm:text-5xl">{b.eventType} at {b.hall.name}</h1>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-lg"><span>Reference <strong className="tnum select-all">{b.reference}</strong></span><StatusBadge status={b.status} className="text-base" /></div>
-          <p className="mt-4 max-w-xl text-ivory/85">{NEXT[b.status]}{b.cancelReason ? ` Reason given: ${b.cancelReason}.` : ""}</p>
+          <p className="mt-4 max-w-xl text-ivory/85">{NEXT[b.status]}{b.cancelReason ? ` ${b.cancelReason}.` : ""}{b.expiresAt ? ` Held until ${stamp(b.expiresAt)}.` : ""}</p>
         </div>
       </div>
       <div className="wrap grid gap-10 py-12 lg:grid-cols-12 lg:py-16">
         <div className="space-y-10 lg:col-span-7">
+          {result && <p role="status" className="border-l-4 border-champagne bg-paper p-4 font-medium">{result}</p>}
           <section><h2 className="display mb-4 text-2xl text-charcoal">Event</h2><dl className="space-y-2.5"><Line k="Hall" v={<Link className="link" to={`/halls/${b.hall.slug}`}>{b.hall.name}</Link>} /><Line k="Date" v={longDate(b.startsAt)} /><Line k="Time" v={`${clock(b.startsAt)} to ${clock(b.endsAt)}${nextDay ? " the next day" : ""}`} /><Line k="Guests" v={b.guestCount} />{b.specialRequests && <Line k="Requests" v={b.specialRequests} />}</dl></section>
           <section><h2 className="display mb-4 text-2xl text-charcoal">Your details</h2><dl className="space-y-2.5"><Line k="Name" v={b.contactName} /><Line k="Phone" v={localPhone(b.contactPhone)} />{b.contactEmail && <Line k="Email" v={b.contactEmail} />}</dl></section>
+          {b.payments.length > 0 && <section><h2 className="display mb-4 text-2xl text-charcoal">Payments</h2><ul className="tnum divide-y border-y">{b.payments.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><span>{shortDate(p.receivedAt)}, {METHOD[p.method]}{p.refunded > 0 && <span className="block text-sm text-taupe">{ghs(p.refunded)} refunded</span>}</span><span className="flex items-center gap-4"><strong>{ghs(p.amount)}</strong><button className="link print:hidden" onClick={() => receipt.mutate(p.id)}>Receipt</button></span></li>)}</ul></section>}
           <div className="flex flex-wrap gap-3 print:hidden"><Button variant="outline" onClick={() => print()}><Printer /> Print or save</Button><Button asChild variant="outline"><a href={waLink(business.whatsapp, `Hello, I am asking about booking ${b.reference}.`)} target="_blank" rel="noreferrer">Ask on WhatsApp</a></Button></div>
-          <p className="text-taupe print:hidden">Keep your reference. You can come back to this page any time from <Link className="link" to="/find-booking">Find my booking</Link>.</p>
+          <p className="text-taupe print:hidden">Keep your reference. <Link className="link" to="/find-booking">Find my booking</Link> brings you back here.</p>
         </div>
         <aside className="self-start bg-paper p-6 shadow-lift sm:p-8 lg:col-span-5">
-          <h2 className="display mb-4 text-2xl text-charcoal">Estimated cost</h2>
+          <h2 className="display mb-4 text-2xl text-charcoal">Cost</h2>
           <dl className="tnum space-y-2.5">
             <Line k="Hall price" v={ghs(b.hallPrice)} /><Line k="Cleaning fee" v={ghs(b.cleaningFee)} />{b.services.map((s) => <Line key={s.name} k={s.name} v={s.price === null ? "To be quoted" : ghs(s.price)} />)}
             <div className="flex items-baseline justify-between border-t pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold text-charcoal">{ghs(b.total)}</dd></div>
-            {b.paid > 0 && <Line k="Recorded so far" v={ghs(b.paid)} />}{b.balance > 0 && <Line k="Balance" v={ghs(b.balance)} />}
+            {b.paid > 0 && <Line k="Paid" v={ghs(b.paid)} />}{b.balance > 0 && <Line k="Balance" v={ghs(b.balance)} />}{b.balance > 0 && b.status === "CONFIRMED" && <Line k="Pay by" v={shortDate(b.balanceDue)} />}
           </dl>
-          {b.status === "AWAITING_PAYMENT" && (
-            <div className="mt-6 border-t pt-5">
-              {b.deposit > 0 ? <p>A deposit of <strong className="tnum">{ghs(b.deposit)}</strong> confirms your date.</p> : <p className="font-semibold text-bronze">Deposit covered. Reception will confirm your booking.</p>}
-              <p className="mt-2 text-taupe">{b.paymentInstructions}</p>
-              {b.simulatedPayments && b.deposit > 0 && (
-                <div className="mt-5 border border-dashed border-bronze/60 p-4"><p className="font-semibold text-bronze">Demo only</p><p className="mb-3 text-sm">This button records a pretend deposit so you can see the rest of the process. No money is collected.</p><Button variant="outline" busy={pay.isPending} onClick={() => pay.mutate()}>Simulate the deposit</Button>{pay.isError && <p role="alert" className="mt-2 text-sm text-danger">{pay.error.message}</p>}</div>
-              )}
+          {b.balance > 0 && (
+            <div className="mt-6 space-y-3 border-t pt-5 print:hidden">
+              {DEPOSIT && <Button variant="gold" size="lg" className="w-full" busy={pay.isPending && pay.variables === "DEPOSIT"} onClick={() => pay.mutate("DEPOSIT")}>Pay deposit, {ghs(DEPOSIT)}</Button>}
+              {FULL && <Button variant={DEPOSIT ? "outline" : "gold"} size="lg" className="w-full" busy={pay.isPending && pay.variables === "FULL"} onClick={() => pay.mutate("FULL")}>Pay {b.paid ? "balance" : "in full"}, {ghs(FULL)}</Button>}
+              {(DEPOSIT || FULL) && <p className="text-center text-sm text-taupe">Mobile money or card, through Paystack.</p>}
+              {pay.isError && <p role="alert" className="text-sm font-medium text-danger">{pay.error.message}</p>}
+              {b.status === "AWAITING_PAYMENT" && !DEPOSIT && !FULL && <p><strong className="tnum">{ghs(b.deposit)}</strong> confirms your date.</p>}
+              {b.paymentInstructions && <p className="text-taupe">{b.paymentInstructions}</p>}
             </div>
           )}
         </aside>
@@ -276,9 +293,9 @@ export function FindBooking() {
   useEffect(() => { if (find.isError) find.reset(); }, [f.reference, f.phone]);
   return (
     <>
-      <PageHead eyebrow="Reservations" title="Find my booking" image="gallery/courtyard-conference-room.jpg"><p>Use the reference from your confirmation and the phone number you booked with.</p></PageHead>
+      <PageHead title="Find my booking" image="gallery/courtyard-conference-room.jpg"><p>Enter your reference and phone number.</p></PageHead>
       <form noValidate className="wrap section grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); find.mutate(); }}>
-        <Field label="Booking reference" error={err?.fields.reference}><Input placeholder="TWE-XXXXXX" className="uppercase placeholder:normal-case" autoCapitalize="characters" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value.trim() })} /></Field>
+        <Field label="Booking reference" error={err?.fields.reference}><Input placeholder="TWE-XXXXXXX" className="uppercase placeholder:normal-case" autoCapitalize="characters" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value.trim() })} /></Field>
         <Field label="Phone number" error={err?.fields.phone}><Input type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         {err && !Object.keys(err.fields).length && <p role="alert" className="font-medium text-danger">{err.message}</p>}
         <div><Button type="submit" size="lg" busy={find.isPending}>Find booking</Button></div>
